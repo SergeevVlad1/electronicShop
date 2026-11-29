@@ -1,60 +1,60 @@
 import { useForm } from "react-hook-form";
 import z from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-
-interface ISchema {
-  name: string;
-}
-
-enum EFieldType {
-  INPUT = "input",
-  TEXTAREA = "textarea",
-  SELECT = "select",
-  CHECKBOX = "checkbox",
-  RADIO = "radio",
-}
 
 interface IFields {
   name: string;
-  type: EFieldType;
+  type: string;
   label: string;
 }
 
 interface IForm {
   fields: IFields[];
-  schema: any;
+  schema: z.ZodType<any>;
 }
-
-const chema = z.object({
-  firstname: z
-    .string()
-    .min(2, "Мигимум 2 символа")
-    .max(50, "Максимум 50 символов")
-    .regex(/^[А-Яа-яA-Za-z]+$/, "Только буквы"),
-  email: z
-    .string()
-    .email("Неверный формат email")
-    .min(2, "Мигимум 2 символа")
-    .max(50, "Максимум 50 символов"),
-});
 
 export const Form = ({ fields, schema }: IForm) => {
   const {
     register,
     formState: { errors },
-    getErrors,
     handleSubmit,
   } = useForm({
-    resolver: zodResolver(schema),
+    resolver: (data) => {
+      try {
+        const result = schema.safeParse(data);
+        return {
+          values: result.success ? result.data : {},
+          errors: result.success ? {} : result.error.issues.reduce((acc, issue) => {
+            acc[issue.path[0]] = { message: issue.message };
+            return acc;
+          }, {} as any),
+        };
+      } catch (e) {
+        return {
+          values: {},
+          errors: {},
+        };
+      }
+    },
   });
 
-  const onSubmitHandler = (data) => {
+  const onSubmitHandler = (data: any) => {
     console.log(data);
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmitHandler)} action="">
-      {fields.map((field) => field.name)}
+      {fields.map((field) => (
+        <div key={field.name}>
+          <label>{field.label}</label>
+          <input
+            type={field.type}
+            {...register(field.name)}
+          />
+          {errors[field.name] && (
+            <span>{errors[field.name]?.message?.toString()}</span>
+          )}
+        </div>
+      ))}
     </form>
   );
 };
